@@ -1081,7 +1081,10 @@ function series(kl, now = Date.now(), intervalMs = null, meta = {}) {
   if (intervalMs != null) {
     const validator = root.TradesysMarketDataValidator;
     if (!validator || typeof validator.validateKlines !== "function") throw new Error("Shared market data validator is unavailable");
-    const report = validator.validateKlines(kl, { now, intervalMs, minCandles: 1 });
+    const validationRows = Array.isArray(kl) && kl.length && Array.isArray(kl[kl.length - 1]) &&
+      Number.isSafeInteger(Number(kl[kl.length - 1][6])) && Number(kl[kl.length - 1][6]) >= now
+      ? kl.slice(0, -1) : kl;
+    const report = validator.validateKlines(validationRows, { now, intervalMs, minCandles: 1 });
     if (!report.valid) {
       const detail = report.errors.slice(0, 5).map(x => x.code).join(", ");
       const error = new Error("Invalid market data " + (meta.symbol || "unknown") + " " + (meta.interval || intervalMs + "ms") + ": " + (detail || report.status));
