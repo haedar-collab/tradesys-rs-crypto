@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const htmlPath = path.resolve(__dirname, "..", "index.html");
-const html = fs.readFileSync(htmlPath, "utf8");
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const match = html.match(/<script>\s*(\/\* Tradesys Edge Crypto engine[\s\S]*?)<\/script>/i);
 
 if (!match) {
@@ -13,7 +13,10 @@ if (!match) {
 }
 
 const moduleShim = { exports: {} };
-vm.runInNewContext(match[1], { module: moduleShim, exports: moduleShim.exports }, {
+const context = vm.createContext({ module: moduleShim, exports: moduleShim.exports });
+const validatorSource = fs.readFileSync(path.join(root, "lib", "market-data-validator.cjs"), "utf8");
+vm.runInContext(validatorSource, context, { filename: "market-data-validator.browser.js", timeout: 5000 });
+vm.runInContext(match[1], context, {
   filename: "tradesys-engine-baseline.js",
   timeout: 5000
 });
