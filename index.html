@@ -2411,17 +2411,21 @@ const STABLE=/^(USDC|FDUSD|TUSD|USDP|DAI|EUR|AEUR|USD1|BFUSD|XUSD|RLUSD|USDE|PAX
 function poolUniverse(){ const rs=((LAST&&LAST.rs)||(AUTORES&&AUTORES.rs)||[]).filter(r=>r.sym!=="BTCUSDT");
   if(rs.length>=30) return rs.slice().sort((a,b)=>(b.qv||0)-(a.qv||0)).slice(0,80).map(r=>r.sym);
   return Object.keys(LIVEQV).filter(k=>/USDT$/.test(k)&&k!=="BTCUSDT"&&!STABLE.test(k)&&!E.isStockToken(k.slice(0,-4))).sort((a,b)=>LIVEQV[b]-LIVEQV[a]).slice(0,80); }
+function poolUniverseKey(syms){ return JSON.stringify(syms.slice().sort()); }
 async function ensurePool(force=false){
-  if(!POOLLOADED){ POOLLOADED=true; try{ if(db){ const d=await db.doc("meta/pooledbt").get(); if(d.exists){ const cached=d.data(); POOL=cached&&cached.validationVersion===2?cached:null; } } }catch(e){} paintPool(); }
+  if(!POOLLOADED){ POOLLOADED=true; try{ if(db){ const d=await db.doc("meta/pooledbt").get(); if(d.exists){ const cached=d.data(); POOL=cached&&cached.validationVersion===3?cached:null; } } }catch(e){} }
   const reg=((LAST&&LAST.regime)||(AUTORES&&AUTORES.regime)||{}).reg||"Sideways";
-  if(!force&&POOL&&POOL.validationVersion===2&&!POOL.error&&Date.now()-POOL.at<24*36e5&&POOL.regime===reg&&POOL.minN===(CFG.btMinSample||100)) return;
+  const universeKey=poolUniverseKey(poolUniverse());
+  if(POOL&&POOL.universeKey!==universeKey) POOL=null;
+  paintPool();
+  if(!force&&POOL&&POOL.validationVersion===3&&POOL.universeKey===universeKey&&!POOL.error&&Date.now()-POOL.at<24*36e5&&POOL.regime===reg&&POOL.minN===(CFG.btMinSample||100)) return;
   await runPool(reg);
 }
 async function runPool(reg){
   if(POOLJOB) return;
-  if(!mcp){ POOL={at:Date.now(),validationVersion:2,regime:reg,coins:0,requested:0,accepted:0,rejected:0,error:"Binance connector is not available in this view",minN:CFG.btMinSample||100,rows:[]}; paintPool(); return; }
-  const syms=poolUniverse();
-  if(syms.length<10){ POOL={at:Date.now(),validationVersion:2,regime:reg,coins:0,requested:syms.length,accepted:0,rejected:0,error:`Only ${syms.length} eligible coins are available; at least 10 are required`,minN:CFG.btMinSample||100,rows:[]}; paintPool(); return; }
+  const syms=poolUniverse(), universeKey=poolUniverseKey(syms);
+  if(!mcp){ POOL={at:Date.now(),validationVersion:3,universeKey,regime:reg,coins:0,requested:syms.length,accepted:0,rejected:0,error:"Binance connector is not available in this view",minN:CFG.btMinSample||100,rows:[]}; paintPool(); return; }
+  if(syms.length<10){ POOL={at:Date.now(),validationVersion:3,universeKey,regime:reg,coins:0,requested:syms.length,accepted:0,rejected:0,error:`Only ${syms.length} eligible coins are available; at least 10 are required`,minN:CFG.btMinSample||100,rows:[]}; paintPool(); return; }
   POOL=null; POOLJOB={done:0,total:syms.length,accepted:0,rejected:[]}; paintPool();
   try{
     const b=await btcForBt(), byCoin={}; let from=Infinity,to=0,idx=0;
@@ -2443,18 +2447,18 @@ async function runPool(reg){
     } };
     await Promise.all([worker(),worker(),worker()]);
     if(Object.keys(byCoin).length>=10){
-      POOL={at:Date.now(),validationVersion:2,regime:reg,coins:Object.keys(byCoin).length,requested:syms.length,
+      POOL={at:Date.now(),validationVersion:3,universeKey,regime:reg,coins:Object.keys(byCoin).length,requested:syms.length,
         accepted:POOLJOB.accepted,rejected:POOLJOB.rejected.length,rejectionDetails:POOLJOB.rejected.slice(0,80),
         from,to,minN:CFG.btMinSample||100,rows:E.poolStats(byCoin,reg,CFG)};
       try{ if(db) await db.doc("meta/pooledbt").set(JSON.parse(JSON.stringify(POOL))); }catch(e){}
     }else{
-      POOL={at:Date.now(),validationVersion:2,regime:reg,coins:0,requested:syms.length,accepted:POOLJOB.accepted,
+      POOL={at:Date.now(),validationVersion:3,universeKey,regime:reg,coins:0,requested:syms.length,accepted:POOLJOB.accepted,
         rejected:POOLJOB.rejected.length,rejectionDetails:POOLJOB.rejected.slice(0,80),error:"Fewer than 10 coins passed strict 4H and 1D history validation",minN:CFG.btMinSample||100,rows:[]};
     }
-  }catch(e){ POOL={at:Date.now(),validationVersion:2,regime:reg,coins:0,requested:syms.length,accepted:0,rejected:syms.length,error:(e&&e.message)||String(e),minN:CFG.btMinSample||100,rows:[]}; }
+  }catch(e){ POOL={at:Date.now(),validationVersion:3,universeKey,regime:reg,coins:0,requested:syms.length,accepted:0,rejected:syms.length,error:(e&&e.message)||String(e),minN:CFG.btMinSample||100,rows:[]}; }
   finally{ POOLJOB=null; paintPool(); }
 }
-document.addEventListener("click",e=>{ const b=e.target.closest("#poolRefresh"); if(!b||POOLJOB) return; b.disabled=true; ensurePool(true).catch(err=>{ POOL={at:Date.now(),validationVersion:2,error:(err&&err.message)||"Pooled backtest refresh failed",accepted:0,rejected:0,requested:0,minN:CFG.btMinSample||100,rows:[]}; paintPool(); }).finally(()=>{ b.disabled=false; }); });
+document.addEventListener("click",e=>{ const b=e.target.closest("#poolRefresh"); if(!b||POOLJOB) return; b.disabled=true; ensurePool(true).catch(err=>{ POOL={at:Date.now(),validationVersion:3,error:(err&&err.message)||"Pooled backtest refresh failed",accepted:0,rejected:0,requested:0,minN:CFG.btMinSample||100,rows:[]}; paintPool(); }).finally(()=>{ b.disabled=false; }); });
 function paintPool(){ document.querySelectorAll("[data-poolbox]").forEach(el=>{ el.innerHTML=poolInner(el.dataset.poolbox); if(LANG==="id") try{ i18nTree(el); }catch(e){} }); }
 function poolInner(sym){
   const d=t=>new Date(t).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric",timeZone:"Asia/Jakarta"}), sR=v=>(v>=0?"+":"")+v.toFixed(2)+"R", pf=v=>v==null||!isFinite(v)?(v===0?"0.00":"∞"):v.toFixed(2);
@@ -3355,7 +3359,7 @@ async function scan(){
     if(res.warnings.length) banner("warn",esc(res.warnings.join(" ")),"warnBanner");
     try{ await webAfterScan(res); }catch(e){ console.error("webAfterScan",e); }
     await persist(res); try{ dataMeta(); }catch(e){}
-    ensurePool().catch(e=>{ POOL={at:Date.now(),validationVersion:2,error:(e&&e.message)||"Pooled backtest could not start",accepted:0,rejected:0,requested:0,minN:CFG.btMinSample||100,rows:[]}; paintPool(); });
+    ensurePool().catch(e=>{ POOL={at:Date.now(),validationVersion:3,error:(e&&e.message)||"Pooled backtest could not start",accepted:0,rejected:0,requested:0,minN:CFG.btMinSample||100,rows:[]}; paintPool(); });
     setTimeout(async()=>{ for(const s0 of SIGNALS.filter(s=>(effStatus(s)==="baru"||s.status==="diambil")&&!s.btSignal&&!BTRES[s.id])) await runBt(s0.id); },1500);
     setProg(1,"Scanned "+wib(res.at)+` · ${res.rs.length} pairs`);
   }catch(e){ banner("crit",esc(errText(e,BIN)),"scanErr"); setProg(0,"Scan stopped"); }
