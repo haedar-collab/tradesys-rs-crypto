@@ -18,13 +18,13 @@ test("series validates explicitly supplied interval and preserves valid OHLCV va
     candle(NOW - 2 * MINUTE, NOW - MINUTE - 1, { open: 11, high: 14, low: 10, close: 13, volume: 120, quoteVolume: 1560 })
   ];
   const result = E.series(rows, NOW, MINUTE, { symbol: "TESTUSDT", interval: "1m" });
-  assert.deepEqual(result.t, rows.map(row => row[0]));
-  assert.deepEqual(result.ct, rows.map(row => row[6]));
-  assert.deepEqual(result.o, [10, 11]);
-  assert.deepEqual(result.h, [12, 14]);
-  assert.deepEqual(result.l, [9, 10]);
-  assert.deepEqual(result.c, [11, 13]);
-  assert.deepEqual(result.v, [100, 120]);
+  assert.deepEqual(Array.from(result.t), rows.map(row => row[0]));
+  assert.deepEqual(Array.from(result.ct), rows.map(row => row[6]));
+  assert.deepEqual(Array.from(result.o), [10, 11]);
+  assert.deepEqual(Array.from(result.h), [12, 14]);
+  assert.deepEqual(Array.from(result.l), [9, 10]);
+  assert.deepEqual(Array.from(result.c), [11, 13]);
+  assert.deepEqual(Array.from(result.v), [100, 120]);
 });
 
 test("series blocks malformed OHLCV with symbol and interval diagnostics", () => {
@@ -57,8 +57,8 @@ test("series excludes only the final still-forming candle before validation", ()
   const closed = candle(NOW - 2 * MINUTE, NOW - MINUTE - 1);
   const forming = candle(NOW - MINUTE, NOW + MINUTE - 1);
   const result = E.series([closed, forming], NOW, MINUTE, { symbol: "TESTUSDT", interval: "1m" });
-  assert.deepEqual(result.t, [closed[0]]);
-  assert.deepEqual(result.c, [11]);
+  assert.deepEqual(Array.from(result.t), [closed[0]]);
+  assert.deepEqual(Array.from(result.c), [11]);
 });
 
 test("series rejects a still-forming candle when it is not the final row", () => {
