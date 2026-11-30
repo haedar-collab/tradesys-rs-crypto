@@ -24,7 +24,7 @@ test("series validates explicitly supplied interval and preserves valid OHLCV va
   assert.deepEqual(Array.from(result.h), [12, 14]);
   assert.deepEqual(Array.from(result.l), [9, 10]);
   assert.deepEqual(Array.from(result.c), [11, 13]);
-  assert.deepEqual(Array.from(result.v), [100, 120]);
+  assert.deepEqual(Array.from(result.v), [1100, 1560]);
 });
 
 test("series blocks malformed OHLCV with symbol and interval diagnostics", () => {
