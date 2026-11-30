@@ -2309,7 +2309,7 @@ let SMCLANE="all", SMCSKIP=false;
 let CANDS=[], CAND_AT=0, CAND_BUSY=false; const C15=new Map();
 async function load15(sym){ const h=C15.get(sym); if(h&&Date.now()-h.at<60e3) return h.p;
   const raw=await call(BIN,TOOLS.klines,{symbol:sym,interval:"15m",limit:200}); if(!Array.isArray(raw)) return null;
-  const p=E.prepare(E.series(raw),CFG); C15.set(sym,{at:Date.now(),p}); return p; }
+  const p=E.prepare(E.series(raw,Date.now(),15*60*1000,{symbol:sym,interval:"15m"}),CFG); C15.set(sym,{at:Date.now(),p}); return p; }
 async function scanCandidates(){
   if(!mcp||CAND_BUSY) return; CAND_BUSY=true;
   try{ const pool=scanAnalyses().filter(a=>a.zone&&!a.watchOnly&&(a.signal==="WAIT"||a.signal==="BUY LIMIT")).filter(a=>{ const px=lp(a.sym,a.price), at=a.atr||0; return px>=a.zone.lo-0.1*at&&px<=a.zone.hi+0.5*at; }).slice(0,10);
@@ -2531,10 +2531,10 @@ async function analyzeOnDemand(sym, opts={}){
   try{
     const [r4,r1,rh]=await Promise.all([provider.klines(sym,"4h",300),provider.klines(sym,"1d",300),provider.klines(sym,"1h",200).catch(()=>null)]);
     if(!r4.length) throw {message:"no 4H candles"};
-    const p=E.prepare(E.series(r4),CFG), d=E.prepare(E.series(r1),CFG);
+    const p=E.prepare(E.series(r4,Date.now(),4*60*60*1000,{symbol:sym,interval:"4h"}),CFG), d=E.prepare(E.series(r1,Date.now(),24*60*60*1000,{symbol:sym,interval:"1d"}),CFG);
     const reg=((LAST&&LAST.regime)||(AUTORES&&AUTORES.regime)||{}).reg||"Sideways";
     const rr=((LAST&&LAST.rs)||(AUTORES&&AUTORES.rs)||[]).find(x=>x.sym===sym);
-    const a=E.smcAnalyze(p,d,CFG,{sym,rsRank:null,rsPass:false,regime:reg,frozen:{},p1h:rh&&rh.length?E.prepare(E.series(rh),CFG):null});
+    const a=E.smcAnalyze(p,d,CFG,{sym,rsRank:null,rsPass:false,regime:reg,frozen:{},p1h:rh&&rh.length?E.prepare(E.series(rh,Date.now(),60*60*1000,{symbol:sym,interval:"1h"}),CFG):null});
     if(!a) throw {message:"not enough history for an SMC read"};
     a.watchOnly=true; a.onDemand=true; a.odAt=Date.now(); a.rsRank=rr?rr.rank:null; a.qv=LIVEQV[sym]!=null?LIVEQV[sym]:null;
     const why=rr?(rr.pass?"passes RS but is outside this scan's plans":`RS rank #${rr.rank}, not an RS leader`):"outside this scan's RS ranking";
@@ -2771,7 +2771,7 @@ async function runBt(id){
   BTBUSY.add(id); refreshBt(id);
   try{
     const raw=await provider.klines(s.sym,"4h",1000);
-    let cd=LAST.dailyPreps[s.sym]; if(!cd){ cd=E.prepare(E.series(await provider.klines(s.sym,"1d",300)),Object.assign({},E.DEFAULTS,CFG)); }
+    let cd=LAST.dailyPreps[s.sym]; if(!cd){ cd=E.prepare(E.series(await provider.klines(s.sym,"1d",300),Date.now(),24*60*60*1000,{symbol:s.sym,interval:"1d"}),Object.assign({},E.DEFAULTS,CFG)); }
     await new Promise(r=>setTimeout(r,0));
     const r=E.backtestSignal(raw,cd,LAST.btcPrepForBacktest,LAST.btcTL,s,CFG);
     BTRES[id]=r;
