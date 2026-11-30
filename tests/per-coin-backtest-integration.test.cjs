@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 
@@ -70,9 +71,21 @@ test("pooled backtest validates both 4H and 1D histories before coinTrades", () 
 });
 
 test("pooled cache rejects results created before strict-history validation", () => {
-  assert.match(html, /POOL\.validationVersion===2/);
-  assert.match(html, /validationVersion:2/);
+  assert.match(html, /POOL\.validationVersion===3/);
+  assert.match(html, /validationVersion:3/);
+  assert.doesNotMatch(html, /validationVersion:2/);
   assert.match(html, /Strict history:/);
+});
+
+test("pooled cache is invalidated when the selected coin universe changes", () => {
+  assert.match(html, /function poolUniverseKey\(syms\)\{ return JSON\.stringify\(syms\.slice\(\)\.sort\(\)\); \}/);
+  assert.match(html, /POOL\.universeKey!==universeKey/);
+  assert.match(html, /POOL\.universeKey===universeKey/);
+  const source = html.match(/function poolUniverseKey\(syms\)\{[^}]+\}/);
+  assert.ok(source, "poolUniverseKey implementation must exist");
+  const key = vm.runInNewContext(`(${source[0].replace("function poolUniverseKey", "function")})`);
+  assert.equal(key(["ETHUSDT", "BTCUSDT"]), key(["BTCUSDT", "ETHUSDT"]));
+  assert.notEqual(key(["ETHUSDT", "BTCUSDT"]), key(["ETHUSDT", "SOLUSDT"]));
 });
 
 test("pooled backtest has a visible dashboard panel and a manual refresh control", () => {
