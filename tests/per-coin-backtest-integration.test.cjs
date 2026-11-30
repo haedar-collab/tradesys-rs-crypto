@@ -55,7 +55,7 @@ test("BTC daily benchmark must pass strict 1D history before engine preparation"
   const end = html.indexOf("async function runCoinBt(sym){", start);
   const fn = html.slice(start, end);
   assert.match(fn, /strictBacktestHistory\("BTCUSDT","1d",1000\)/);
-  assert.ok(fn.indexOf("if(!history.accepted)") < fn.indexOf("E.prepare(E.series(history.rows)"));
+  assert.ok(fn.indexOf("if(!history.accepted)") < fn.indexOf('E.prepare(E.series(history.rows,Date.now(),24*60*60*1000,{symbol:"BTCUSDT",interval:"1d"})'));
   assert.doesNotMatch(fn, /provider\.klines/);
 });
 
