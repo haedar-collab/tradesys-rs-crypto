@@ -2396,7 +2396,7 @@ async function btcForBt(){
   if(BTCBT&&Date.now()-BTCBT.at<6*36e5) return BTCBT;
   const history=await strictBacktestHistory("BTCUSDT","1d",1000);
   if(!history.accepted) throw new Error(history.reason||"BTC benchmark daily history failed strict validation");
-  const p=E.prepare(E.series(history.rows),CFG);
+  const p=E.prepare(E.series(history.rows,Date.now(),4*60*60*1000,{symbol:sym,interval:"4h"}),CFG);
   BTCBT={p,tl:E.regimeTimeline(p,CFG),at:Date.now(),history:history.pagination};
   return BTCBT;
 }
@@ -2415,7 +2415,7 @@ async function runCoinBt(sym){
       return;
     }
     const r4=history.rows;
-    const d=E.prepare(E.series(daily.rows),CFG), reg=((LAST&&LAST.regime)||(AUTORES&&AUTORES.regime)||{}).reg||"Sideways";
+    const d=E.prepare(E.series(daily.rows,Date.now(),24*60*60*1000,{symbol:sym,interval:"1d"}),CFG), reg=((LAST&&LAST.regime)||(AUTORES&&AUTORES.regime)||{}).reg||"Sideways";
     await new Promise(r=>setTimeout(r,0));
     CBT[sym]=E.backtestCoin(r4,d,b.p,b.tl,sym,reg,CFG);
   }catch(e){ CBT[sym]={error:(e&&e.message)||"backtest failed",at:Date.now()}; }
@@ -2454,7 +2454,7 @@ async function runPool(reg){
           POOLJOB.rejected.push({sym,interval:failedInterval,status:failed.status,reason:failed.reason});
         }else{
           await new Promise(r=>setTimeout(r,0));
-          byCoin[sym]=E.coinTrades(h4.rows,E.prepare(E.series(h1.rows),CFG),b.p,b.tl,sym,CFG);
+          byCoin[sym]=E.coinTrades(h4.rows,E.prepare(E.series(h1.rows,Date.now(),24*60*60*1000,{symbol:sym,interval:"1d"}),CFG),b.p,b.tl,sym,CFG);
           POOLJOB.accepted++;
           from=Math.min(from,+h4.rows[0][0]); to=Math.max(to,+h4.rows[h4.rows.length-1][6]);
         }
