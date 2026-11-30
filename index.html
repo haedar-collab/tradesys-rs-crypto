@@ -1817,7 +1817,7 @@ async function scan(provider, cfg, ctx = {}, onProgress = () => {}) {
   const dailyRaw = await pool(dailySyms, ctx.concurrency || 4, async sym => ({ sym, p: prepare(series(await provider.klines(sym, "1d", 300), now, 24 * 60 * 60 * 1000, { symbol: sym, interval: "1d" }), P) }),
     (n, tot) => onProgress(0.1 + 0.6 * n / tot, `Scanning Daily ${n}/${tot} pairs…`));
   const daily = {}; let failed = 0;
-  dailyRaw.forEach((x, q) => { if (!x || x.error) { failed++; return; } daily[x.sym] = x.p; });
+  dailyRaw.forEach((x, q) => { if (!x || x.error) { failed++; warnings.push(`${x && x.sym || dailySyms[q]} 1D data rejected: ${x && x.error && x.error.message || "invalid market data"}`); return; } daily[x.sym] = x.p; });
   daily.BTCUSDT = btc;
   if (failed) warnings.push(`${failed} pairs failed to load and were skipped.`);
   if (failed === dailySyms.length && failed) throw dailyRaw[0].error;
@@ -1882,12 +1882,12 @@ async function scan(provider, cfg, ctx = {}, onProgress = () => {}) {
   const h4Syms = [...new Set([...cands.map(c => c.sym), ...watchSyms, ...earlyWatch, ...listWatch])];
   const h4Raw = await pool(h4Syms, ctx.concurrency || 4, async sym => ({ sym, p: sym === "BTCUSDT" ? btc4 : prepare(series(await provider.klines(sym, "4h", 300), now, 4 * 60 * 60 * 1000, { symbol: sym, interval: "4h" }), P) }),
     (n, tot) => onProgress(0.7 + 0.15 * n / tot, `Checking 4H ${n}/${tot} candidates…`));
-  const h4d = {}; h4Raw.forEach(x => { if (x && !x.error) h4d[x.sym] = x.p; });
+  const h4d = {}; h4Raw.forEach(x => { if (x && !x.error) h4d[x.sym] = x.p; else if (x) warnings.push(`${x.sym} 4H data rejected: ${x.error && x.error.message || "invalid market data"}`); });
 
   // 1H data only for coins whose price is at or near a 4H zone (entry trigger)
   const need1h = h4Syms.filter(sym => { const p = h4d[sym]; if (!p) return false; try { const a0 = smcAnalyze(p, daily[sym], P, { sym, rsPass: false, regime: effReg, frozen: ctx.frozen || {}, bt: true }); return !!(a0 && a0.zone && a0.signal !== "AVOID" && a0.price <= a0.zone.hi + a0.atr && a0.price >= a0.zone.lo - 0.5 * a0.atr); } catch (e) { return false; } });
   const h1d = {};
-  if (need1h.length) { const h1Raw = await pool(need1h, ctx.concurrency || 4, async sym => ({ sym, p: prepare(series(await provider.klines(sym, "1h", 200), now, 60 * 60 * 1000, { symbol: sym, interval: "1h" }), P) }), (n, tot) => onProgress(0.85, `Checking 1H triggers ${n}/${tot}…`)); h1Raw.forEach(x => { if (x && !x.error) h1d[x.sym] = x.p; }); }
+  if (need1h.length) { const h1Raw = await pool(need1h, ctx.concurrency || 4, async sym => ({ sym, p: prepare(series(await provider.klines(sym, "1h", 200), now, 60 * 60 * 1000, { symbol: sym, interval: "1h" }), P) }), (n, tot) => onProgress(0.85, `Checking 1H triggers ${n}/${tot}…`)); h1Raw.forEach(x => { if (x && !x.error) h1d[x.sym] = x.p; else if (x) warnings.push(`${x.sym} 1H data rejected: ${x.error && x.error.message || "invalid market data"}`); }); }
   // SMC analysis for every RS-qualified pair (plus BTC/ETH in Kapitulasi)
   const smc = [];
   for (const c of cands) { const p = h4d[c.sym]; if (!p) continue; try { const a = smcAnalyze(p, daily[c.sym], P, { sym: c.sym, rsRank: c.rank || null, rsPass: !!c.rank, regime: effReg, frozen: ctx.frozen || {}, p1h: h1d[c.sym] }); if (a) { a.qv = qv[c.sym] != null ? qv[c.sym] : null; smc.push(a); } } catch (e) { warnings.push(`SMC analysis failed for ${c.sym}.`); } }
