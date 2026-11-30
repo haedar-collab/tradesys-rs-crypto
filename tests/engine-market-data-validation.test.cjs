@@ -52,3 +52,20 @@ test("series keeps legacy behavior when interval validation is not requested", (
   const malformed = [candle(NOW - MINUTE, NOW - 1, { high: 8 })];
   assert.equal(E.series(malformed, NOW).c.length, 1);
 });
+
+test("series excludes only the final still-forming candle before validation", () => {
+  const closed = candle(NOW - 2 * MINUTE, NOW - MINUTE - 1);
+  const forming = candle(NOW - MINUTE, NOW + MINUTE - 1);
+  const result = E.series([closed, forming], NOW, MINUTE, { symbol: "TESTUSDT", interval: "1m" });
+  assert.deepEqual(result.t, [closed[0]]);
+  assert.deepEqual(result.c, [11]);
+});
+
+test("series rejects a still-forming candle when it is not the final row", () => {
+  const forming = candle(NOW - MINUTE, NOW + MINUTE - 1);
+  const closed = candle(NOW - 2 * MINUTE, NOW - MINUTE - 1);
+  assert.throws(
+    () => E.series([forming, closed], NOW, MINUTE, { symbol: "TESTUSDT", interval: "1m" }),
+    error => error.code === "INVALID_MARKET_DATA"
+  );
+});
