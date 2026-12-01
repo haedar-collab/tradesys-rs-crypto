@@ -51,6 +51,13 @@ Di HP, navigasi ada di bawah: Today, Market, Analysis, Signals, dan **More** unt
 - **Alert Telegram** tetap dikirim oleh workflow GitHub Actions (`regime-radar-satu-file.yml`) setiap 4 jam, walaupun halaman ini tertutup.
 - Opsional: aktifkan **notifikasi browser** di Settings untuk alert selama halaman terbuka.
 
+## 3b. Sinyal batal otomatis
+Sinyal baru yang belum diambil dibatalkan otomatis bila harga sudah bergerak lebih dulu:
+- **Zona jebol:** ada candle 4H setelah candle sinyal yang tutup di bawah batas bawah zona (atau di bawah stop).
+- **Terlewat:** harga mencapai TP1 (high candle 4H atau harga live) sebelum trade diambil.
+
+Sinyal yang batal hilang dari tab Sinyal, tetap tercatat di Jurnal dengan status **Batal** dan alasannya, lalu dikirim sebagai notifikasi (kategori "Sinyal baru & batal"). Pengecekan berjalan setiap scan, setiap menit, dan setiap kali tab dibuka kembali. Batas waktu 3 candle 4H (12 jam) tetap berlaku.
+
 ## 3a. Data realtime (WebSocket)
 Aplikasi membuka dua sambungan WebSocket ke stream data pasar publik Binance. Keduanya hanya membaca data, tanpa akun dan tanpa API key.
 - **Harga:** stream `!miniTicker@arr` membawa harga terakhir dan perubahan 24 jam semua pair, kira-kira setiap detik. Stream ini menggerakkan tabel, P&L live, dan alert TP/SL/masuk zona.
